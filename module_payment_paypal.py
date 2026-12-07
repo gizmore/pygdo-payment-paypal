@@ -18,6 +18,7 @@ class module_payment_paypal(PaymentModule):
     def gdo_module_config(self):
         return [
             GDT_Bool('paypal_enabled').not_null().initial('0'),
+            GDT_Bool('paypal_journal_enabled').not_null().initial('0'),
             GDT_Enum('paypal_environment').choices({
                 'sandbox': 'Sandbox',
                 'live': 'Live',
@@ -37,6 +38,9 @@ class module_payment_paypal(PaymentModule):
 
     def environment(self):
         return self.get_config_val('paypal_environment') or 'sandbox'
+
+    def journal_enabled(self):
+        return bool(self.get_config_value('paypal_journal_enabled'))
 
     def is_configured(self):
         values = self.secret_values()
