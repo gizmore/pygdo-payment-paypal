@@ -40,10 +40,15 @@ class capture(Method):
                 return self.err('err_payment_order')
             paypal = module_payment_paypal.instance()
             client = paypal.client()
+            environment = 'sandbox' if client._sandbox else 'live'
+            if order.payment_environment() != environment:
+                return self.err('err_paypal_confirmation')
             token, price = order.gdo_val('order_token'), order.gdo_val('order_price')
             data = await asyncio.to_thread(client.get_order, remote_id)
             client.verify_order(data, remote_id, token, price)
             if data.get('status') == 'APPROVED':
+                if order.get_item().gdo_payment_is_paused(self._env_user, order):
+                    return self.err('err_payment_checkout_paused')
                 await asyncio.to_thread(client.capture_order, remote_id, token)
                 data = await asyncio.to_thread(client.get_order, remote_id)
             capture_id = client.verify_order(data, remote_id, token, price, completed=True)
@@ -57,12 +62,12 @@ class capture(Method):
                             occurred_at = parsed
                     except ValueError:
                         pass
-                PaymentJournal.record(provider='paypal', environment='sandbox' if client._sandbox else 'live',
+                PaymentJournal.record(provider='paypal', environment=environment,
                                       account='primary', kind='capture', reference=capture_id,
                                       evidence=remote_id, amount=verified['amount']['value'],
                                       currency=verified['amount']['currency_code'], order_id=order.get_id(),
                                       occurred_at=occurred_at)
-            await order.complete(capture_id)
+            await order.complete(capture_id, environment=environment)
             if order.gdo_val('order_status') == 'needs_review':
                 return self.err('err_payment_needs_review')
             settings = GDO_UserSetting.load_for_user(self._env_user)

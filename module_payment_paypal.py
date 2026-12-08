@@ -39,6 +39,9 @@ class module_payment_paypal(PaymentModule):
     def environment(self):
         return self.get_config_val('paypal_environment') or 'sandbox'
 
+    def payment_environment(self):
+        return self.environment()
+
     def journal_enabled(self):
         return bool(self.get_config_value('paypal_journal_enabled'))
 
@@ -55,6 +58,8 @@ class module_payment_paypal(PaymentModule):
                             self.environment() == 'sandbox')
 
     async def start_payment(self, order):
+        if not self.supports_order(order):
+            raise PayPalError('PayPal environment does not match the order')
         token = order.gdo_val('order_token')
         client = self.client()
         remote_id = order.gdo_val('order_remote_id')
